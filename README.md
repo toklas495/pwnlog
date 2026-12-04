@@ -1,431 +1,327 @@
-# ⚡ PwnLog
-
 ```
-██████╗ ██╗    ██╗███╗   ██╗██╗      ██████╗  ██████╗
-██╔══██╗██║    ██║████╗  ██║██║     ██╔═══██╗██╔════╝
-██████╔╝██║ █╗ ██║██╔██╗ ██║██║     ██║   ██║██║  ███╗
-██╔═══╝ ██║███╗██║██║╚██╗██║██║     ██║   ██║██║   ██║
-██║     ╚███╔███╔╝██║ ╚████║███████╗╚██████╔╝╚██████╔╝
-╚═╝      ╚══╝╚══╝ ╚═╝  ╚═══╝╚══════╝ ╚═════╝  ╚═════╝
-```
-
-> A frictionless logging tool for bug bounty hunters and pentesters.
-> One hotkey captures what you found, right when you found it. Your report writes itself.
-
----
-
-## Table of contents
-
-- [The problem](#the-problem)
-- [How it works](#how-it-works)
-- [Install](#install)
-- [Running PwnLog](#running-pwnlog)
-- [The popup](#the-popup)
-- [The CLI](#the-cli)
-- [The dashboard](#the-dashboard-optional)
-- [Directory templates](#directory-templates)
-- [Importing tool output](#importing-tool-output)
-- [What gets captured](#what-gets-captured)
-- [Data & privacy](#data--privacy)
-- [Project layout on disk](#project-layout-on-disk)
-- [Stack](#stack)
-- [Building a binary](#building-a-binary)
-- [Philosophy](#philosophy)
-- [License](#license)
-
----
-
-## The problem
-
-You find something interesting mid-hunt. You think *"I'll note this later."* You never do.
-
-Three days later you're staring at a blank report, trying to remember what that endpoint
-was, what parameter you changed, and whether you even have proof.
-
-## How it works
-
-```
-Alt + Shift + Z
+    ___________
+   /  _______  \      _ __  __      __ _ __  | |  ___    __ _
+  |  | >_    |  |    | '_ \ \ \ /\ / /| '_ \ | | / _ \  / _` |
+  |  |_______|  |    | |_) | \ V  V / | | | || || (_) || (_| |
+   \___________/     | .__/   \_/\_/  |_| |_||_| \___/  \__, |
+ ____/_______\____   |_|                                |___/
+/ o o o o o o o o \
+\_________________/   $ pwnlog add "found it #idor"
+                      #42 saved.  3 seconds. back to hacking.
 ```
 
-That's it. One popup, anywhere on your screen, over any window. Type what you found,
-tag it, hit Enter. Back to hacking in under five seconds.
+# pwnlog
 
-PwnLog runs quietly in the background and handles the rest: timestamp, active window,
-screenshot, a running journal, and a structured recon tree per target — all without
-ever pulling focus away from your work until you ask for it.
+> The best note is the one you actually wrote down.
+
+You find something while hunting. You think *"I'll note it later."*
+Later never comes. Three days on, you stare at a blank report.
+
+**pwnlog fixes that.** Type it. Press enter. Done. Find it again in years.
+
+- **Fast.** About 3 seconds from finding to saved.
+- **Yours.** One file on your machine. No cloud, no account, no network.
+- **Simple.** One binary. No setup, no server, no database to run.
+- **Forever.** Built for lakhs of notes. Search by any piece of text.
+- **Everywhere.** Linux, macOS, Windows.
 
 ---
 
 ## Install
 
-```bash
-git clone https://github.com/you/pwnlog
+You need [Go](https://go.dev/dl/). Then:
+
+```sh
+git clone https://github.com/toklas495/pwnlog
 cd pwnlog
-pip install -r requirements.txt
+go build -o pwnlog .
 ```
 
-**Linux** — install a screenshot helper:
+Move `pwnlog` somewhere on your `PATH`. That is the whole install.
 
-```bash
-sudo apt install flameshot xdotool
-# or
-sudo pacman -S flameshot xdotool
-```
+Want binaries for every OS? `sh scripts/build.sh` (Windows: `scripts/build.ps1`).
+They appear in `dist/`.
 
-**macOS** — screenshots use the built-in `screencapture`, but Flameshot gives you
-annotation:
-
-```bash
-brew install flameshot
-```
-
-**Font** (optional, for the intended look):
-
-```bash
-sudo apt install fonts-jetbrains-mono      # ubuntu/debian
-sudo pacman -S ttf-jetbrains-mono          # arch
-brew install font-jetbrains-mono           # mac
-```
+Your notes live in `~/.pwnlog`. Want them elsewhere? Set `PWNLOG_HOME`.
 
 ---
 
-## Running PwnLog
+## 60 seconds to know it
 
-PwnLog has two faces. Both share the same projects, tags, and hotkey — pick whichever
-fits how you work, and switch freely between them.
-
-### Background listener — the default
-
-```bash
-python main.py
+```sh
+pwnlog use blinkit                         # pick a project (made if new)
+pwnlog add "IDOR on /api/orders/12 #idor"  # save a note
+pwnlog show                                # see your latest notes
+pwnlog find idor                           # search everything
 ```
 
-No window, no dock icon, nothing to keep open. It sits invisibly in the background
-listening for the hotkey and prints its status to the terminal:
+That is 90% of pwnlog. The rest is below.
 
-```
-[pwnlog] listening — Alt+Shift+Z to log  (project: blinkit)
-[pwnlog] ctrl+c to stop. use `python cli.py` to manage projects.
-```
-
-Manage everything else — creating projects, switching targets, reviewing entries —
-from `cli.py` in another terminal, or a tmux pane, while the listener just runs.
-
-### Visual dashboard — opt-in
-
-```bash
-python main.py --dashboard
-```
-
-The full dark-mode window: project switcher, live entry feed, tag filters, stats.
-The hotkey still works while it's open. Close the dashboard and the listener stops
-with it — for an always-on background process, use the default mode instead.
+> **One tip:** put `#tags` inside quotes. In a shell, a bare `#idor`
+> is a comment and disappears.
 
 ---
 
-## The popup
+## Every command
 
-`Alt + Shift + Z` from anywhere opens it, floating and always-on-top.
+### `use` : choose your project
 
-| Action | How |
+Notes live in projects, usually one per target.
+
+```sh
+pwnlog use blinkit
+pwnlog projects        # list them, with note counts. * marks the active one
+```
+
+### `add` : save a note
+
+```sh
+pwnlog add "cors reflects any origin #cors #finding"
+```
+
+Tags are the `#words` at the **very end**. A `#` anywhere else stays plain text,
+so URLs and payloads are safe:
+
+```sh
+pwnlog add "GET /x#/admin is a URL, not a tag"
+```
+
+Attach files, pipe output, grab a screenshot:
+
+```sh
+pwnlog add "poc" -f ~/Pictures/poc.png          # attach a file (repeat -f for more)
+nmap -sV target.com | pwnlog add "scan #recon"  # a big pipe becomes an attachment
+pwnlog add "fresh shot" --shot                  # newest screenshot file under 60s old
+```
+
+Extras: `-t a,b` adds tags, `-p name` picks a project for this note,
+`--no-tags` turns tag parsing off.
+
+### `paste` : save your clipboard
+
+Copied text, a screenshot or files? Save them.
+
+```sh
+pwnlog paste "screenshot of the IDOR #idor"
+```
+
+Text becomes the note. An image or files attach to your last note if it is
+under 10 minutes old, otherwise they get a new note.
+
+pwnlog never takes screenshots itself. Use your OS tool, then `paste`.
+It needs `wl-clipboard` (Wayland), `xclip` (X11), or nothing on Windows.
+macOS images work best with `brew install pngpaste`.
+
+### Screenshots : two ways
+
+pwnlog never takes screenshots itself. Use your OS tool, then pick a way:
+
+**Way 1 (best): clipboard.** Copy the screenshot (Win+Shift+S, Cmd+Ctrl+Shift+4,
+or the copy button in Flameshot), then run `pwnlog paste` or `pwnlog quick`.
+No folders involved.
+
+**Way 2: `add --shot`.** pwnlog looks in a folder for your newest screenshot file.
+It does not know where *your* screenshots go. It guesses by OS:
+
+| OS | Folder it checks |
 |---|---|
-| Focus the note field | happens automatically |
-| Save entry | `Enter` |
-| Close without saving | `Escape` |
-| Pick a fast category | click it, or `Ctrl + 1` – `Ctrl + 0` |
-| Use a tag that isn't in the fast grid | type it in the box underneath |
-| Reuse a tag you typed before | click its chip under "recent" |
-| Attach a screenshot | pick a region, or select `none` to skip |
+| Windows | `Pictures\Screenshots` |
+| macOS | `Desktop` |
+| Linux | `~/Pictures/Screenshots`, then `~/Pictures` |
 
-**Fast categories** (`Ctrl+1`–`Ctrl+0`, muscle memory, unlimited use):
+It only looks at `.png` and `.jpg` files in that folder (not subfolders), takes
+the most recently changed one, and refuses if it is **older than 60 seconds**,
+so it can never attach an old file by mistake.
 
-```
-Recon → Auth → IDOR → XSS → SQLi → SSRF → LFI → Logic → Dead End → Note
-```
-
-**Custom tags** — there's no fixed taxonomy beyond those ten. Type anything —
-`CORS`, `Race Condition`, `Prototype Pollution`, whatever the target actually needs —
-and it's saved as that entry's category. Every custom tag you use gets remembered
-*per project* and shown as a one-click chip the next time you open the popup, so your
-tag set grows out of how you actually hunt instead of a taxonomy someone else guessed
-at. `pwnlog stats` reports on custom tags the same as the fixed ten.
-
----
-
-## The CLI
-
-Full project management without ever opening a window:
-
-```bash
-python cli.py new <name> [--template <name>]   # create a project
-python cli.py use <name>                       # switch active project
-python cli.py projects                         # list all projects, * marks active
-python cli.py templates                        # list available directory templates
-
-python cli.py show [--project <name>] [--category <tag>] [-n <count>]
-python cli.py stats [--project <name>]         # entry counts per tag
-
-python cli.py import <file> [--project <name>] [--host <host>] [--type <type>]
-```
-
-**`show`** — recent entries straight in the terminal:
-
-```bash
-$ python cli.py show --category idor -n 5
-2026-05-22 14:32  [IDOR]  changed user id from 99 to 12, got full victim profile back 📎
-2026-05-21 09:10  [IDOR]  order_id enumerable on /api/orders/{id} 📄
-```
-
-**`stats`** — a quick per-tag breakdown of a project:
-
-```bash
-$ python cli.py stats
-[pwnlog] blinkit — 47 entries
-    18  Recon
-    11  IDOR
-     9  Auth
-     6  Prototype Pollution
-     3  Dead End
-```
-
----
-
-## The dashboard (optional)
-
-`python main.py --dashboard` opens the full window if you want to see things visually:
-
-- **Project switcher** — jump between targets, create new ones (with a template
-  picker), delete old ones
-- **Live entry feed** — every popup save appears instantly, no refresh needed
-- **Tag filters** — grouped in a scrollable sidebar so it stays usable even with
-  a large custom-tag set
-- **Today's count / totals** — at a glance
-
----
-
-## Directory templates
-
-Every hunter organizes recon differently, so the folder tree isn't hardcoded — it's a
-plain JSON file.
-
-```bash
-$ python cli.py templates
-  default      Haddix-style recon tree — passive/active recon, per-host discovery,
-               vuln-hunting buckets, findings, deadends, report.
-  minimal      Bare-bones structure — one recon dump, per-host notes, one findings
-               folder. Good starting point to fork your own.
-```
-
-Templates live at `~/.pwnlog/templates/*.json`, seeded on first run and never
-overwritten after that — edit them freely, they're yours. Format:
+Your screenshots land somewhere else (Flameshot, a custom folder)? Tell pwnlog in
+`~/.pwnlog/config.json`. Keep your `active_project` line and add the folders:
 
 ```json
 {
-  "name": "mobile",
-  "description": "Mobile pentest layout.",
-  "folders": ["static-analysis", "dynamic-analysis", "network-traffic", "findings"],
-  "host_dir": "network-traffic",
-  "findings_dir": "findings",
-  "finding_template": "# Finding\n\n**Severity:**\n**Component:**\n\n## Details\n"
+  "active_project": "blinkit",
+  "screenshot_dirs": ["/home/you/Pictures/flameshot", "/home/you/Desktop"]
 }
 ```
 
-- `folders` — the tree that gets created under every new project
-- `host_dir` — which folder gets a per-host subfolder (used by `--host` on import)
-- `findings_dir` / `finding_template` — where the findings write-up template lives
+Once `screenshot_dirs` is set, only those folders are checked.
 
-Use it:
+### `quick` : the 3-second popup
 
-```bash
-python cli.py new my-target --template mobile
+```
+   +------------------------------+
+   | > found IDOR on /orders #idor|   Enter       = save
+   |                              |   Shift+Enter = new line
+   +------------------------------+   Esc         = close
 ```
 
-A project remembers which template built it (`.pwnlog-meta.json` inside the project
-folder), so changing the default template later never reshapes a project you already
-started.
+```sh
+pwnlog quick
+```
 
-> **Note:** `import --type` (see below) files into `01-recon/...`-style paths that
-> match the `default` template. On a custom template, prefer `--host` — it always
-> resolves correctly via that template's `host_dir` — or pass a path and move the file
-> yourself.
+A tiny window opens. Type. Enter. Gone. Clipboard text is pre-filled.
+It closes itself after 60 seconds of silence.
+
+It only listens on your own machine, with a one-time link and a secret token,
+inside its own browser profile so extensions cannot peek.
+
+**Bind it to a hotkey (`Alt+Shift+Z`).** pwnlog does not grab global keys on
+purpose: Wayland and macOS do not allow it well. Your OS does it better.
+Use the full path to the binary.
+
+<details>
+<summary><b>Windows (AutoHotkey v2)</b></summary>
+
+```ahk
+!+z::Run('"C:\Tools\pwnlog.exe" quick', , "Hide")
+```
+</details>
+
+<details>
+<summary><b>macOS (skhd)</b></summary>
+
+In `~/.config/skhd/skhdrc`:
+
+```
+alt + shift - z : /usr/local/bin/pwnlog quick
+```
+
+Or in Shortcuts.app: add a **Run Shell Script** action, then give it a keyboard shortcut.
+</details>
+
+<details>
+<summary><b>GNOME</b></summary>
+
+Settings, Keyboard, Custom Shortcuts, **+**. Command: `/home/you/bin/pwnlog quick`.
+Shortcut: `Alt+Shift+Z`.
+</details>
+
+<details>
+<summary><b>KDE Plasma</b></summary>
+
+System Settings, Shortcuts, add a **Command or Script**:
+`/home/you/bin/pwnlog quick`, trigger `Alt+Shift+Z`.
+</details>
+
+<details>
+<summary><b>Sway</b></summary>
+
+In `~/.config/sway/config` (`Mod1` is Alt):
+
+```
+bindsym --to-code Mod1+Shift+z exec pwnlog quick
+```
+</details>
+
+<details>
+<summary><b>Hyprland</b></summary>
+
+In `~/.config/hypr/hyprland.conf`:
+
+```
+bind = ALT SHIFT, Z, exec, pwnlog quick
+```
+</details>
+
+### `show` : read your notes
+
+Newest first.
+
+```sh
+pwnlog show                          # latest 50, active project
+pwnlog show idor                     # only notes tagged idor (the # is optional)
+pwnlog show --since 7d               # last 7 days (d = days, h = hours, m = minutes)
+pwnlog show --all -n 200             # every project, 200 notes
+pwnlog show params --raw | sort -u   # just the text, ready for pipes
+```
+
+### `find` : search everything
+
+Search any piece of text. Payloads, URLs, tokens, all work.
+
+```sh
+pwnlog find onerror
+pwnlog find "api.example.com/v1" -t recon     # only notes tagged recon
+pwnlog find eyJ --all                         # search every project
+```
+
+### `cat` and `open` : use your attachments
+
+```sh
+pwnlog cat 43                # print note 43's files, raw. Pipe them anywhere
+pwnlog cat 43 --file 2       # just the 2nd file
+pwnlog open 43               # open in your normal viewer
+pwnlog open 43 --path        # only print where the file is
+```
+
+### `export` : make a report
+
+```sh
+pwnlog export -o report
+pwnlog export --all --since 30d --redact -o report-all
+```
+
+You get `notes.md` and a `files/` folder. Options: `-p project`, `--all`,
+`-t tag`, `--since 7d`, `-n N`.
+
+- Every note sits in a code fence that nothing inside can break out of.
+- `--redact` hides `Authorization`, `Cookie`, `X-API-Key` and similar headers,
+  bearer tokens, JWTs, AWS, GitHub and Slack keys, and `?token=` URLs.
+  It covers notes and text attachments.
+
+> **Redaction is best effort.** It matches known shapes (headers, tokens, keys),
+> it does not understand secrets. It misses plain-word passwords, random keys
+> and database passwords in connection strings. It can also hide harmless text
+> that looks like a header. Images and binary files are **not** redacted.
+> Read the result before you share it.
+
+### `backup` : sleep well
+
+```sh
+pwnlog backup                          # safe copy into ~/.pwnlog
+pwnlog backup -o ~/pwnlog-2026.db
+```
+
+### `version` : what am I running
+
+```sh
+pwnlog version
+```
 
 ---
 
-## Importing tool output
-
-Feed raw tool output straight into the recon tree, and it auto-links to your next
-journal entry:
-
-```bash
-python cli.py import subdomains.txt --type subdomains
-python cli.py import nmap.txt --host 54.169.194.99
-```
-
-| `--type` | Lands in (default template) |
-|---|---|
-| `subdomains` | `01-recon/passive/subdomains` |
-| `dorks` | `01-recon/passive/google_dorks` |
-| `github` | `01-recon/passive/github_dorks` |
-| `asn`, `whois` | `01-recon/passive` |
-| `resolved`, `httpx` | `01-recon/active` |
-| `endpoints` | `03-discovery/endpoints` |
-| `js` | `03-discovery/js_files` |
-| `directories` | `03-discovery/directories` |
-| `params` | `03-discovery/params` |
-| `apis` | `03-discovery/apis` |
-
-Pass `--host <ip-or-domain>` instead of `--type` to file something under that host's
-own folder — the next entry you save within 15 minutes auto-links to it.
-
----
-
-## What gets captured
-
-Every entry automatically records:
-
-```
-timestamp     → 2026-05-22 14:32
-category      → IDOR
-note          → your words exactly
-window title  → Firefox — Tesla Admin Panel
-screenshot    → optional, annotated via Flameshot
-linked file   → optional, if you imported something in the last 15 min
-```
-
-Two files build themselves as you go:
-
-**`journal.md`** — human-readable, open it a year from now and understand everything:
-
-```markdown
-## 2026-05-22 14:32 — IDOR
-
-> Firefox — Tesla Admin Panel
-
-changed user id from 99 to 12, got full victim profile back.
-
-![screenshot](screenshots/2026-05-22_1432_idor_changed_user_id.png)
-
----
-```
-
-**`timeline.json`** — structured, grep it, parse it, build on it:
-
-```json
-{
-  "id"           : "20260522143201234",
-  "timestamp"    : "2026-05-22T14:32:01",
-  "category"     : "IDOR",
-  "note"         : "changed user id from 99 to 12, got full victim profile back.",
-  "window_title" : "Firefox — Tesla Admin Panel",
-  "screenshot"   : "screenshots/2026-05-22_1432_idor.png"
-}
-```
-
----
-
-## Data & privacy
+## Where your stuff lives
 
 ```
 ~/.pwnlog/
-├── config.json
-├── templates/
-│   ├── default.json
-│   └── minimal.json
-└── projects/
-    └── your-target/
-        ├── journal.md
-        ├── timeline.json
-        ├── .pwnlog-meta.json     ← which template built this project
-        ├── .pwnlog_state.json    ← recent custom tags for this project
-        └── screenshots/
+  pwnlog.db     every note (SQLite)
+  files/        attachments, named by their SHA-256
+  config.json   your active project
 ```
 
-Everything stays on your machine. Nothing is transmitted, ever.
+The same file added twice is stored once. Copy the folder and you have moved
+everything.
 
-## Project layout on disk
+## Privacy
 
-A project created with the `default` template:
+pwnlog never touches the network. No telemetry. No accounts.
+Your data, your disk, your rules.
 
-```
-your-target/
-├── 01-recon/
-│   ├── passive/ {subdomains, google_dorks, github_dorks}
-│   └── active/
-├── 02-hosts/<host>/
-├── 03-discovery/ {endpoints, js_files, directories, params, apis}
-├── 04-vuln-hunting/ {auth, idor, xss, sqli, ssrf, lfi, business-logic, misc}
-├── 05-findings/ (template.md)
-├── 06-deadends/
-├── 07-report/
-├── screenshots/
-├── exports/
-├── journal.md
-└── timeline.json
-```
+## Why it exists
 
----
-
-## Stack
+AI can write, summarise and cluster. It cannot remember the weird endpoint you
+saw 18 months ago. That memory has to be captured by you, fast, in the moment.
+pwnlog is that small, boring, reliable layer. Your notes stay the source of
+truth, and you feed them to any tool you like.
 
 ```
-python          core language
-customtkinter   dark native UI (popup + dashboard)
-pynput          global hotkey listener
-flameshot       annotated screenshots (linux)
-screencapture   screenshots (mac)
-pyautogui       fallback screenshots
+   capture fast  ->  store forever  ->  find in seconds
 ```
 
----
+## Contribute
 
-## Building a binary
-
-```bash
-pip install pyinstaller
-pyinstaller --onefile --noconsole main.py
-./dist/pwnlog
-```
-
----
-
-## Philosophy
-
-> The best documentation tool is the one you actually use.
-
-PwnLog isn't trying to be Burp Suite, and it isn't trying to be Notion. It does one
-thing: captures what you found, exactly when you found it, with zero interruption to
-your flow. No forced taxonomy, no forced UI, no forced directory structure — the
-fixed ten tags and the `default` template are fast starting points, not walls.
-
-Open your journal after a session. Your report is already half written.
-
----
+Fixes, ideas and docs are very welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md).
+Short version: work on a `contrib/...` branch, open a PR into `dev`.
 
 ## License
 
-MIT License
-
-Copyright (c) 2026 toklas495
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
----
-
-*Built for people who hack, not people who like taking notes.*
+MIT. See [LICENSE](LICENSE). Go hunt.

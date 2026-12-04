@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pwnlog</title>
+<style nonce="__NONCE__">
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #101014; color: #e6e6e6; display: flex; flex-direction: column;
+    font: 14px/1.4 ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace; }
+  header { display: flex; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #24242c;
+    font-size: 12px; color: #8a8a99; }
+  header b { color: #7ee787; }
+  #clip { margin-left: auto; color: #d2a8ff; }
+  main { flex: 1; display: flex; padding: 10px 12px; min-height: 0; }
+  textarea { flex: 1; resize: none; border: 1px solid #2c2c36; border-radius: 6px;
+    background: #17171d; color: #e6e6e6; padding: 10px 12px; font: inherit; outline: none; }
+  textarea:focus { border-color: #7ee787; }
+  footer { display: flex; gap: 12px; padding: 6px 12px; border-top: 1px solid #24242c;
+    font-size: 11px; color: #6b6b7a; }
+  kbd { background: #24242c; border-radius: 3px; padding: 1px 5px; font: inherit; color: #c9c9d4; }
+  #status { margin-left: auto; color: #7ee787; }
+  #status.err { color: #ff7b72; }
+</style>
+</head>
+<body>
+<header><b>pwnlog</b><span id="project"></span><span id="clip"></span></header>
+<main><textarea id="note" autofocus spellcheck="false"
+  placeholder="what did you find?  #tags at the end"></textarea></main>
+<footer>
+  <span><kbd>Enter</kbd> save</span><span><kbd>Shift+Enter</kbd> newline</span>
+  <span><kbd>Esc</kbd> close</span><span id="status"></span>
+</footer>
+<script nonce="__NONCE__">
+(function () {
+  "use strict";
+  var cfg = window.__PWNLOG__ || {};
+  var ta = document.getElementById("note");
+  var statusEl = document.getElementById("status");
+  var hasClip = cfg.clipKind === "image" || cfg.clipKind === "files";
+  var saving = false, lastPing = 0;
+
+  document.getElementById("project").textContent = cfg.project || "";
+  if (hasClip) document.getElementById("clip").textContent = "\uD83D\uDCCE attached from clipboard (" + cfg.clipKind + ")";
+  if (cfg.prefill) { ta.value = cfg.prefill; ta.setSelectionRange(ta.value.length, ta.value.length); }
+
+  function status(msg, err) { statusEl.textContent = msg; statusEl.className = err ? "err" : ""; }
+
+  function post(path, body) {
+    return fetch(path, { method: "POST", headers: { "X-Pwnlog-Token": cfg.token,
+      "Content-Type": "application/json" }, body: body || "{}" });
+  }
+
+  function finish(msg) {
+    document.body.textContent = msg;
+    window.close();
+  }
+
+  function save() {
+    if (saving) return;
+    if (ta.value.trim() === "" && !hasClip) { status("nothing to save", true); return; }
+    saving = true; status("saving\u2026", false);
+    post("/save", JSON.stringify({ text: ta.value })).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok && j.ok, j: j }; });
+    }).then(function (res) {
+      if (res.ok) { status(res.j.message || "saved", false); setTimeout(function () { finish("saved \u2014 you can close this window"); }, 200); }
+      else { saving = false; status(res.j.error || "save failed", true); }
+    }).catch(function () { saving = false; status("pwnlog has exited \u2014 copy your text and run pwnlog quick again", true); });
+  }
+
+  ta.addEventListener("input", function () {
+    var now = Date.now();
+    if (now - lastPing > 10000) { lastPing = now; post("/ping").catch(function () {}); }
+  });
+  ta.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); }
+    else if (e.key === "Escape") { e.preventDefault(); post("/close").catch(function () {}).then(function () { finish("closed"); }); }
+  });
+})();
+</script>
+</body>
+</html>
