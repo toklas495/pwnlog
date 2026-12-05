@@ -38,7 +38,10 @@ func Read() (Content, error) {
 func readWith(list func() (string, error), get func(string) ([]byte, error)) (Content, error) {
 	types, err := list()
 	if err != nil {
-		return Content{}, nil // empty clipboard
+		if clipEmpty(err) {
+			return Content{}, nil // genuinely empty clipboard
+		}
+		return Content{}, err // real failure: show why instead of "empty"
 	}
 	has := func(t string) bool {
 		for _, l := range strings.Split(types, "\n") {
@@ -80,11 +83,30 @@ func out(name string, args ...string) (string, error) {
 }
 
 func outBytes(name string, args ...string) ([]byte, error) {
-	var buf bytes.Buffer
+	var buf, errBuf bytes.Buffer
 	cmd := exec.Command(name, args...)
 	cmd.Stdout = &buf
+	cmd.Stderr = &errBuf
 	if err := cmd.Run(); err != nil {
-		return nil, err
+		msg := strings.TrimSpace(errBuf.String())
+		if msg == "" {
+			return nil, err
+		}
+		if strings.Contains(strings.ToLower(msg), "display") {
+			msg += " (no screen access: running as root/sudo or over ssh? DISPLAY/XAUTHORITY not set)"
+		}
+		return nil, errors.New(name + ": " + msg)
 	}
 	return buf.Bytes(), nil
+}
+
+// clipEmpty tells "nothing copied" apart from a tool that really failed.
+func clipEmpty(err error) bool {
+	m := strings.ToLower(err.Error())
+	for _, s := range []string{"not available", "nothing is copied", "no selection", "exit status"} {
+		if strings.Contains(m, s) {
+			return true
+		}
+	}
+	return false
 }

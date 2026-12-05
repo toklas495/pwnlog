@@ -1,0 +1,26 @@
+# build output (scripts/build.sh and build.ps1 write here)
+/dist/
+
+# binary from a plain `go build` in the repo root
+/pwnlog
+/pwnlog.exe
+
+# your real notes: never commit these (client data)
+.pwnlog/
+*.db
+*.db-wal
+*.db-shm
+backup-*.db
+pwnlog-export-*/
+
+# editor / backup clutter
+*.bak
+*.tmp
+*.swp
+.vscode/
+.idea/
+.DS_Store
+
+# go test artifacts
+*.test
+*.out

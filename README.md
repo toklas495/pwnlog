@@ -274,6 +274,16 @@ You get `notes.md` and a `files/` folder. Options: `-p project`, `--all`,
 > that looks like a header. Images and binary files are **not** redacted.
 > Read the result before you share it.
 
+### `rm` and `rmproject` : delete
+
+```
+pwnlog rm 12 13            # delete notes by id (no prompt, prints what it removed)
+pwnlog rmproject old-job   # delete a project; type its name to confirm (-y skips)
+```
+
+An attachment file is removed from disk only when no other note still uses it.
+Run `pwnlog backup` before a big cleanup.
+
 ### `backup` : sleep well
 
 ```sh

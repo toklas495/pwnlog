@@ -29,7 +29,7 @@ func Run(args []string) error {
 		"use": cmdUse, "projects": cmdProjects, "add": cmdAdd,
 		"show": cmdShow, "find": cmdFind, "cat": cmdCat, "backup": cmdBackup,
 		"paste": cmdPaste, "open": cmdOpen, "quick": cmdQuick,
-		"export": cmdExport,
+		"export": cmdExport, "rm": cmdRm, "rmproject": cmdRmProject,
 	}
 	h, ok := handlers[cmd]
 	if !ok {
@@ -69,6 +69,8 @@ commands:
   open <id> [--file N] [--path]   open an attachment (or print its path)
   export [-p proj | --all] [-t tag] [--since 7d] [-o dir] [--redact] [-n N]
                                   notes.md + files/ (fenced; --redact hides secrets)
+  rm <id> [id...]                 delete notes (files kept if another note uses them)
+  rmproject <n> [-y]              delete a project and everything in it
   backup [-o path]                consistent copy of the database
   version`)
 }
